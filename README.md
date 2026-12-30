@@ -1,129 +1,118 @@
-# ember-cli-server-variables [![Build Status](https://travis-ci.org/blimmer/ember-cli-server-variables.svg?branch=master)](https://travis-ci.org/blimmer/ember-cli-server-variables) [![Ember Observer Score](http://emberobserver.com/badges/ember-cli-server-variables.svg)](http://emberobserver.com/addons/ember-cli-server-variables) [![Code Climate](https://codeclimate.com/github/blimmer/ember-cli-server-variables/badges/gpa.svg)](https://codeclimate.com/github/blimmer/ember-cli-server-variables)
+# ember-cli-server-variables
 
-An [Ember CLI](http://www.ember-cli.com/) add-on to support adding variables
-to the generated index.html file's `head` tag.
+> [!WARNING] > **This addon is deprecated and no longer maintained.** Plain `<meta>` tags and a small service replace it. See [Migrating](#migrating).
 
-```html
-<html>
-  <head>
-    <meta name='your-app-token' content='example:app:token'>
-    <meta name='your-app-user-location' content='Denver'>
-    <meta name='your-app-json-data' content='{"foo":"bar"}'>
-  </head>
-</html>
-```
+This addon generated `<meta>` tags in `index.html` for your server to fill in, and provided a service to read them.
+You can do both without an addon, in classic and Vite-based Ember apps.
 
-This is handy when you need to dynamically insert variables from your application
-server, such as a session application token to communicate with your API or a user's
-location based on their request IP address.
+Published versions stay on npm. For the original documentation, see the [v4.0.0 README](https://github.com/blimmer/ember-cli-server-variables/blob/v4.0.0/README.md).
 
-You can modify the blank `content` tags on your generated index.html file using
-a library like [Cheerio](https://github.com/cheeriojs/cheerio).
+## Migrating
 
-## Compatibility
-- Ember.js v4.12 or above
-- Ember CLI v4.12 or above
-- Node.js v18 or above
+This example replaces the following configuration:
 
-## Usage
-You need to install and configure this add-on for it to work properly.
-
-### Installation
-
-```
-ember install ember-cli-server-variables
-```
-
-### Configuration
-Add a `serverVariables` block your `environment.js` file.
-
-Configuration Variables:
-
-  * vars (**required**): An array of your server variables. Convention is to use dasherized names.
-  * tagPrefix: a prefix to append to every meta tag to avoid collision. Defaults to `ENV.modulePrefix`.
-  * defaults: a POJO of default values for your server variables. **Note:** If
-  you don't provide defaults, the fallback is a blank string. Most of the time
-  you'll probably want to only provide defaults in development mode.
-
-```javascript
-module.exports = function(environment) {
-  var ENV = {
-    serverVariables: {
-      tagPrefix: 'your-app',
-      vars: ['app-token', 'user-location', 'key']
-    }
-  };
-
-  ...
-
-  if (environment === 'development') {
-    ENV.serverVariables.defaults = {
-      'app-token': 'dev-app-token',
-      'user-location': 'Denver'
-    };
-  }
+```js
+// config/environment.js
+ENV.serverVariables = {
+  tagPrefix: "my-app",
+  vars: ["app-token", "user-location", "json-data"],
 };
+
+if (environment === "development") {
+  ENV.serverVariables.defaults = {
+    "app-token": "dev-app-token",
+    "user-location": "Denver",
+  };
+}
 ```
 
-### Usage
-This plugin provides a service to retrieve the server variables in your
-Ember app. You can use it like this:
+### 1. Add the tags to `index.html`
 
-```javascript
-export default Ember.Component.extend({
-  serverVariablesService: Ember.inject.service('serverVariables'),
-
-  userLocation: Ember.computed.reads('serverVariablesService.userLocation')
-});
-```
-
-## Troubleshooting
-Some tips & tricks if something isn't working correctly.
-
-### Check that the `{{content-for 'server-variables'}}` tag is present in your `app/index.html` file
-
-This is how we insert the meta tags into your app. We try to do this automatically
-when you `ember install` this addon, but there are potentially times where this
-operation could fail. Your `app/index.html` file should look something like this:
+The file is `app/index.html` in classic apps and `index.html` in Vite apps.
+Replace `{{content-for "server-variables"}}` with one tag for each entry in `vars`:
 
 ```html
-<!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
-    <title>Dummy</title>
-    <meta name="description" content="">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-
-    {{content-for 'head'}}
-
-    <link rel="stylesheet" href="assets/vendor.css">
-    <link rel="stylesheet" href="assets/dummy.css">
-
-    <!-- THIS IS THE IMPORTANT BIT! -->
-    {{content-for 'server-variables'}}
-    <!-------------------------------->
-
-    {{content-for 'head-footer'}}
-  </head>
-  <body>
-    {{content-for 'body'}}
-
-    <script src="assets/vendor.js"></script>
-    <script src="assets/dummy.js"></script>
-
-    {{content-for 'body-footer'}}
-  </body>
-</html>
+<meta name="my-app-app-token" content="" />
+<meta name="my-app-user-location" content="" />
+<meta name="my-app-json-data" content="" />
 ```
 
-### Ensure you've defined a `vars` array in your `config/environment.js` file
-Make sure that you followed the [configuration instructions](#configuration)
-to get your vars defined.
+Each name is the prefix, a dash, and the variable name. If you did not set `tagPrefix`, the prefix is your `modulePrefix`.
+Keep the names the same so that your server can still find the tags.
 
-## Contributing
-See the [Contributing](CONTRIBUTING.md) guide for details.
+### 2. Move the defaults
+
+Replace the `serverVariables` block in `config/environment.js` with only the default values:
+
+```js
+if (environment === "development") {
+  ENV.serverVariables = {
+    appToken: "dev-app-token",
+    userLocation: "Denver",
+  };
+}
+```
+
+The addon wrote defaults into the HTML. The service below reads them from the config instead, so the tags stay empty until your server fills them in.
+
+### 3. Add the service
+
+Replace `my-app` with your app's name in the import, and with your prefix in `readMeta`:
+
+```js
+// app/services/server-variables.js
+import Service from "@ember/service";
+import config from "my-app/config/environment";
+
+const defaults = config.serverVariables ?? {};
+
+function readMeta(name) {
+  if (typeof document === "undefined") {
+    return undefined;
+  }
+
+  const tag = document.querySelector(`meta[name="my-app-${name}"]`);
+  return tag?.content || undefined;
+}
+
+export default class ServerVariablesService extends Service {
+  get appToken() {
+    return readMeta("app-token") ?? defaults.appToken;
+  }
+
+  get userLocation() {
+    return readMeta("user-location") ?? defaults.userLocation;
+  }
+
+  get jsonData() {
+    const json = readMeta("json-data");
+    return json ? JSON.parse(json) : defaults.jsonData;
+  }
+}
+```
+
+The addon ran `JSON.parse` on every value, so `"42"` became a number and `"true"` became a boolean.
+Convert those values in their getters if your app depends on that.
+
+### 4. Update the code that reads the variables
+
+The service name is unchanged, so existing injections still work. Read properties directly instead of calling `.get()`:
+
+```diff
+- this.serverVariables.get('user-location')
++ this.serverVariables.userLocation
+```
+
+### 5. Remove the addon
+
+```
+npm uninstall ember-cli-server-variables
+```
+
+### FastBoot
+
+FastBoot does not provide a global `document`, so the service returns your defaults during server-side rendering.
+To use per-request values there, read them from the [`fastboot` service](https://github.com/ember-fastboot/ember-cli-fastboot#fastboot-service).
 
 ## License
 

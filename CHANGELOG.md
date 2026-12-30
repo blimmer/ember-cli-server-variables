@@ -1,5 +1,9 @@
 # Changelog
 
+## v4.0.1
+
+- Deprecate this addon. See the [migration guide](https://github.com/blimmer/ember-cli-server-variables#migrating) for the replacement.
+
 ## [v4.0.0](https://github.com/blimmer/ember-cli-server-variables/tree/v4.0.0)
 
 [Full Changelog](https://github.com/blimmer/ember-cli-server-variables/compare/v3.0.0...v4.0.0)

@@ -3,6 +3,7 @@
 /tmp/
 
 # misc
+/.agents/
 /.editorconfig
 /.ember-cli
 /.env*
